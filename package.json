@@ -1,66 +1,22 @@
 {
+  "private": true,
   "engines": {
-    "node": "22"
-  },
-  "devDependencies": {
-    "@babel/core": "7.28.4",
-    "@babel/plugin-proposal-class-properties": "7.18.6",
-    "@babel/plugin-proposal-object-rest-spread": "7.20.7",
-    "@babel/plugin-transform-runtime": "^7.28.3",
-    "@babel/preset-env": "7.28.3",
-    "@babel/preset-typescript": "7.27.1",
-    "@babel/runtime": "^7.28.4",
-    "@faker-js/faker": "^10.0.0",
-    "@onlyoffice/docspace-api-typescript-k6": "file:onlyoffice-docspace-api-sdk-3.6.0.tgz",
-    "@types/crypto-js": "4.2.2",
-    "@types/element-resize-detector": "1.1.6",
-    "@types/eslint": "9.6.1",
-    "@types/file-saver": "2.0.7",
-    "@types/he": "1.2.3",
-    "@types/identity-obj-proxy": "3.0.2",
-    "@types/jest": "30.0.0",
-    "@types/k6": "^1.2.0",
-    "@types/lodash": "4.17.20",
-    "@types/luxon": "3.7.1",
-    "@types/nconf": "0.10.7",
-    "@types/node": "24.3.1",
-    "@types/react": "19.1.12",
-    "@types/react-avatar-editor": "13.0.4",
-    "@types/react-dom": "19.1.9",
-    "@types/react-transition-group": "4.4.12",
-    "@types/react-virtualized": "9.22.2",
-    "@types/react-window": "1.8.8",
-    "@types/react-window-infinite-loader": "1.0.9",
-    "@types/sjcl": "1.0.34",
-    "@types/styled-components": "5.1.34",
-    "@types/utif": "3.0.6",
-    "@types/uuid": "^10.0.0",
-    "@typescript-eslint/eslint-plugin": "8.42.0",
-    "@typescript-eslint/parser": "8.42.0",
-    "babel-loader": "10.0.0",
-    "clean-webpack-plugin": "4.0.0",
-    "copy-webpack-plugin": "^13.0.1",
-    "dotenv": "^17.4.2",
-    "ts-loader": "^9.4.0",
-    "ts-node": "10.9.2",
-    "typescript": "5.9.2",
-    "webpack": "5.101.3",
-    "webpack-cli": "6.0.1",
-    "webpack-glob-entries": "^1.0.1"
+    "node": ">=22"
   },
   "scripts": {
-    "clean:config": "node -e \"try{require('fs').unlinkSync('config/init/config.json')}catch(e){}\"",
-    "prebuild": "npm run clean:config && npx ts-node config/init/index.ts",
-    "build": "webpack",
-    "test": "npm run build && python menu.py",
-    "test:files": "npm run build && k6 run dist/file.js",
-    "test:folders": "npm run build && k6 run dist/folder.js",
-    "test:rooms": "npm run build && k6 run dist/room.js",
-    "config": "npx ts-node config/init/index.ts"
+    "bundle": "node build.mjs",
+    "typecheck": "tsc -p src/tsconfig.json",
+    "smoke": "npm run bundle && k6 run -e PROFILE=smoke --summary-export=dist/summary.json dist/main.js",
+    "coverage": "node tools/coverage.mjs",
+    "coverage:run": "node tools/coverage.mjs --summary dist/summary.json"
   },
   "dependencies": {
-    "@onlyoffice/docspace-api-sdk": "file:onlyoffice-docspace-api-sdk-3.6.0.tgz",
-    "nconf": "^0.13.0",
-    "url": "^0.11.4"
+    "@onlyoffice/docspace-api-sdk": "file:onlyoffice-docspace-api-sdk-4.1.0.tgz"
+  },
+  "devDependencies": {
+    "@types/k6": "^1.2.0",
+    "esbuild": "0.27.7",
+    "typescript": "5.9.2",
+    "yaml": "2.9.1"
   }
 }

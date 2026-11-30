@@ -1,0 +1,57 @@
+name: Check
+
+# Every push and pull request: the code type-checks, bundles, k6 accepts the options of every
+# profile, and the coverage report finds no operationId outside the spec. Nothing is sent to a
+# portal.
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: 22.x
+  K6_VERSION: 2.4.0
+  # The OpenAPI document the coverage report compares with; keep it on the server release.
+  SPEC_REF: release/v4.1.0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run bundle
+
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: ${{ env.K6_VERSION }}
+
+      - name: k6 accepts every profile
+        run: |
+          set -euo pipefail
+          for profile in smoke load stress soak spike; do
+            k6 inspect -e PROFILE="$profile" dist/main.js > /dev/null
+            echo "$profile: ok"
+          done
+
+      - name: OpenAPI document (anonymous clone from github.com)
+        # A plain clone, not actions/checkout: checkout would send the Gitea job token to github.com
+        # as its credentials. The repository is public, so no token is needed.
+        run: git clone --depth 1 --branch "$SPEC_REF" https://github.com/ONLYOFFICE/docspace-api-spec.git spec
+
+      - name: Coverage report
+        run: node tools/coverage.mjs --spec spec/docspace-backend.yaml --openspec spec/no-openspec --out dist/coverage.md
+
+      - uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: coverage
+          path: dist/coverage.md

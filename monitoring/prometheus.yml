@@ -1,0 +1,5 @@
+# k6 pushes its metrics through the remote-write receiver (--web.enable-remote-write-receiver);
+# nothing is scraped. Server-side metrics of DocSpace go to its own OpenTelemetry pipeline.
+global:
+  scrape_interval: 15s
+scrape_configs: []

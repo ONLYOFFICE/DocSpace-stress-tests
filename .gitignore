@@ -1,7 +1,6 @@
 /k6.exe
-/config/init/config.json
-/config/init/instances.json
 /.idea
 node_modules
 dist
 .env
+/.claude/settings.local.json

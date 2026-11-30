@@ -1,0 +1,42 @@
+# Prometheus + Grafana for the k6 runs (docs/rewrite-plan.md, section 7).
+#   docker compose -f monitoring/docker-compose.yml up -d
+# Grafana: http://localhost:3030 (anonymous viewer, admin/admin to edit; bound to 127.0.0.1: local use only),
+# dashboard "DocSpace load". Prometheus: http://localhost:9095; k6 writes into it through the
+# remote-write receiver, see README. The host ports stay clear of the dev stand, whose identity
+# service listens on 9090.
+name: docspace-load
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      # k6 sends its trends as native histograms (K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=true).
+      - --enable-feature=native-histograms
+      - --storage.tsdb.retention.time=30d
+    ports:
+      - "127.0.0.1:9095:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    depends_on:
+      - prometheus
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      # Grafana 12 supports only the Viewer role for anonymous users; admin/admin signs in to edit.
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/docspace-load.json
+    ports:
+      - "127.0.0.1:3030:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  prometheus-data:
+  grafana-data:

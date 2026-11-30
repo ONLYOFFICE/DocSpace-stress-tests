@@ -1,0 +1,106 @@
+name: Load run
+
+# A k6 run against a portal, started by hand. The stand and the nightly schedule are not chosen
+# yet (docs/rewrite-plan.md, open question 2); add a `schedule` trigger with fixed inputs then.
+#
+# Secrets:
+#   STRESS_ADMIN_EMAIL, STRESS_ADMIN_PASSWORD  a DocSpace admin of the portal; leave them unset
+#                                              for a fresh portal that still shows the setup
+#                                              wizard (setup() then completes it, see README)
+#   STRESS_PROM_RW_URL                         optional: Prometheus remote-write URL, e.g.
+#                                              http://<host>:9090/api/v1/write
+'on':
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Portal root, e.g. https://stand.example.com'
+        required: true
+      profile:
+        description: 'smoke | load | stress | soak | spike'
+        required: true
+        default: smoke
+      journeys:
+        description: 'Comma-separated journey ids; empty = all'
+        required: false
+        default: ''
+      rate:
+        description: 'RATE: iterations per second of load/soak'
+        required: false
+        default: '5'
+      duration:
+        description: 'DURATION: plateau of load, length of soak'
+        required: false
+        default: '30m'
+      users:
+        description: 'USERS: size of the user pool'
+        required: false
+        default: '5'
+
+env:
+  NODE_VERSION: 22.x
+  K6_VERSION: 2.4.0
+  SPEC_REF: release/v4.1.0
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - run: npm ci
+
+      - run: npm run bundle
+
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: ${{ env.K6_VERSION }}
+
+      - name: k6 run
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          PROFILE: ${{ inputs.profile }}
+          JOURNEYS: ${{ inputs.journeys }}
+          RATE: ${{ inputs.rate }}
+          DURATION: ${{ inputs.duration }}
+          USERS: ${{ inputs.users }}
+          MAX_VUS: '0'  # 0 = sized from the journeys and the peak rate (src/profiles.ts)
+          ADMIN_EMAIL: ${{ secrets.STRESS_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.STRESS_ADMIN_PASSWORD }}
+          K6_PROMETHEUS_RW_SERVER_URL: ${{ secrets.STRESS_PROM_RW_URL }}
+          # Native histograms: windowed percentiles that add up across series (README, Metrics in Grafana).
+          K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM: 'true'
+        run: |
+          set -euo pipefail
+          output=()
+          if [ -n "${K6_PROMETHEUS_RW_SERVER_URL:-}" ]; then
+            output=(-o experimental-prometheus-rw)
+          fi
+          k6 run "${output[@]}" --tag testid="ci-${GITHUB_RUN_ID}-${PROFILE}" \
+            --summary-export=dist/summary.json dist/main.js
+
+      - name: OpenAPI document (anonymous clone from github.com)
+        if: always()
+        # A plain clone, not actions/checkout: checkout would send the Gitea job token to github.com
+        # as its credentials. The repository is public, so no token is needed.
+        run: git clone --depth 1 --branch "$SPEC_REF" https://github.com/ONLYOFFICE/docspace-api-spec.git spec
+
+      - name: Coverage of this run
+        if: always()
+        run: |
+          if [ -f dist/summary.json ]; then
+            node tools/coverage.mjs --spec spec/docspace-backend.yaml --openspec spec/no-openspec \
+              --summary dist/summary.json --out dist/coverage.md
+          fi
+
+      - uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: load-${{ inputs.profile }}
+          path: |
+            dist/summary.json
+            dist/coverage.md
