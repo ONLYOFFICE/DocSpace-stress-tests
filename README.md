@@ -27,6 +27,14 @@ npm run bundle                       # src/ -> dist/main.js
 k6 run -e PROFILE=smoke dist/main.js
 ```
 
+`BASE_URL` defaults to `http://localhost:8092`, the router of a development run of the server's
+AppHost (`--launch-profile development`). Its `integration-test` profile, outside the docker
+mode, publishes the router on a free port from 20000..32000 instead, so that runs from several
+checkouts can live side by side (`HostPorts` in `common/ASC.AppHost/Configuration`). The
+AppHost prints the port at its start, in the line
+`Host ports of this run (fixed -> used): ... 8092 -> <port> ...`; pass it as
+`-e BASE_URL=http://localhost:<port>`.
+
 A fresh portal that still shows the setup wizard needs no credentials: `setup()` completes the
 wizard with `ADMIN_EMAIL`/`ADMIN_PASSWORD`, or with `admin@stress.example.com` /
 `Stress-Admin-2026` when they are not set (`src/lib/portal.ts`); the password also works in the
